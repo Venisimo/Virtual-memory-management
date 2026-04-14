@@ -1,0 +1,16 @@
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\obj\Debug\Laba2TMP.csproj.AssemblyReference.cache
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\obj\Debug\Laba2TMP.csproj.CoreCompileInputs.cache
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\bin\Debug\Laba2TMP.exe.config
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\bin\Debug\Laba2TMP.exe
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\bin\Debug\Laba2TMP.pdb
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\obj\Debug\Laba2TMP.exe
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\obj\Debug\Laba2TMP.pdb
+D:\НГТУ\4 семестр\ТиМП\Laba2\Laba2TMP\obj\Debug\Laba2TMP.exe.config
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\obj\Debug\Laba2TMP.csproj.AssemblyReference.cache
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\obj\Debug\Laba2TMP.exe.config
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\obj\Debug\Laba2TMP.csproj.CoreCompileInputs.cache
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\obj\Debug\Laba2TMP.exe
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\obj\Debug\Laba2TMP.pdb
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\bin\Debug\Laba2TMP.exe.config
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\bin\Debug\Laba2TMP.exe
+D:\НГТУ\4 семестр\ТиМП\Вся 2 ЛАБА\Laba2\Laba2TMPVersion 2\bin\Debug\Laba2TMP.pdb
