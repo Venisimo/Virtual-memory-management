@@ -18,15 +18,26 @@ namespace TMPLab2
         {
             if (type == "I")
             {
-                Bitmap = new byte[16];   // 128 бит
-                Data = new byte[512];     // 128 элементов int
+                Bitmap = new byte[16];
+                Data = new byte[512];
                 Modified = false;
                 LoadTime = DateTime.Now;
             }
             else if (type == "C")
             {
-                Bitmap = new byte[32];     // 256 бит
-                Data = new byte[512];     // 512 элементов char
+                Bitmap = new byte[16];
+                Data = new byte[512];
+                Modified = false;
+                LoadTime = DateTime.Now;
+            }
+        }
+
+        public Page(string type, int PageSize)
+        {
+            if (type == "C")
+            {
+                Bitmap = new byte[16];
+                Data = new byte[PageSize];
                 Modified = false;
                 LoadTime = DateTime.Now;
             }

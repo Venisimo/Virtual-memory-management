@@ -20,12 +20,31 @@ namespace TMPLab2
                 string input = Console.ReadLine()?.Trim();
 
                 if (string.IsNullOrEmpty(input))
+                { 
                     continue;
-
+                }
+                    
                 try
                 {
                     if (!ProcessCommand(input))
+                    { 
                         break;
+                    }
+                }
+                catch (IOException ex)
+                {
+                    if (ex.Message.Contains("being used by another process"))
+                    {
+                        Console.WriteLine("Файл занят другим процессом");
+                    }
+                    else if (ex.Message.Contains("before the beginning of the file"))
+                    {
+                        Console.WriteLine("Неверное смещение в файле");
+                    }
+                    else
+                    {
+                        Console.WriteLine("Другая ошибка ввода-вывода: " + ex.Message);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -44,13 +63,27 @@ namespace TMPLab2
 
             switch (cmd)
             {
-                case "create": CmdCreate(args); break;
-                case "open": CmdOpen(args); break;
-                case "input": CmdInput(args); break;
-                case "print": CmdPrint(args); break;
-                case "info": CmdInfo(); break;
-                case "help": CmdHelp(); break;
-                case "exit": Close(); return false;
+                case "create": 
+                    CmdCreate(args); 
+                    break;
+                case "open": 
+                    CmdOpen(args); 
+                    break;
+                case "input": 
+                    CmdInput(args); 
+                    break;
+                case "print": 
+                    CmdPrint(args); 
+                    break;
+                case "info": 
+                    CmdInfo(); 
+                    break;
+                case "help": 
+                    CmdHelp(); 
+                    break;
+                case "exit": 
+                    Close(); 
+                    return false;
                 default:
                     Console.WriteLine("Неизвестная команда. Введите Help для справки.");
                     break;
@@ -74,28 +107,42 @@ namespace TMPLab2
             string file = p[0];
             string type = p[1].ToLower();
             long size = long.Parse(p[2]);
-
-            Close();
+            int lenString = 0;
 
             switch (type)
             {
                 case "int":
                     _currentArray = new IntVirtualArray(file, size);
                     break;
-
                 case "char":
-                    _currentArray = new CharVirtualArray(file, size);
-                    break;
+                    if (p.Length < 4)
+                    {
+                        Console.WriteLine($"Для типа {type} необходимо указать длину строки");
+                        return;
+                    }
 
+                    lenString = int.Parse(p[3]);
+                    _currentArray = new CharVirtualArray(file, size, lenString);
+
+                    break;
                 case "varchar":
-                    _currentArray = new VarcharVirtualArray(file, size);
-                    break;
+                    if (p.Length < 4)
+                    {
+                        Console.WriteLine($"Для типа {type} необходимо указать максимальную длину строки");
+                        return;
+                    }
 
+                    lenString = int.Parse(p[3]);
+                    _currentArray = new VarcharVirtualArray(file, size, lenString);
+
+                    break;
                 default:
-                    throw new Exception("Неизвестный тип. Допустимые: int | char | varchar");
+                    Console.WriteLine("Неизвестный тип. Допустимые: int | char | varchar");
+                    return;
             }
 
-            Console.WriteLine(string.Format("Создан {0}-массив: {1}, size={2}", type, file, size));
+            string info = lenString > 0 ? $"рамзер={size}, длина строки={lenString}" : $"размер={size}";
+            Console.WriteLine($"Создан {type}-массив: {file}, {info}");
         }
 
         // ───────────────────────── OPEN ─────────────────────────
@@ -103,12 +150,17 @@ namespace TMPLab2
         private void CmdOpen(string file)
         {
             if (!File.Exists(file))
+            { 
                 throw new FileNotFoundException(string.Format("Файл не найден: {0}", file));
+            }
+                
 
             SwapFileHeader header;
             using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read))
+            { 
                 header = SwapFileHeader.ReadFrom(fs);
-
+            }
+                
             Close();
 
             switch (header.ArrayType)
@@ -118,19 +170,18 @@ namespace TMPLab2
                     break;
 
                 case 'C':
-                    // ArraySize хранится в байтах; делим на 2 (sizeof char)
-                    _currentArray = new CharVirtualArray(file, header.ArraySize / 2);
+                    _currentArray = new CharVirtualArray(file, header.ArraySize, header.StringLen);
                     break;
 
                 case 'V':
-                    _currentArray = new VarcharVirtualArray(file, header.ArraySize);
+                    _currentArray = new VarcharVirtualArray(file, header.ArraySize, header.StringLen);
                     break;
 
                 default:
                     throw new Exception(string.Format("Неизвестный тип массива в файле: '{0}'", header.ArrayType));
             }
 
-            Console.WriteLine(string.Format("Открыт файл {0}  (тип={1}, size={2})", file, header.ArrayType, header.ArraySize));
+            Console.WriteLine(string.Format("Открыт файл {0} (тип={1}, size={2})", file, header.ArrayType, header.ArraySize));
         }
 
         // ───────────────────────── INPUT ─────────────────────────
@@ -145,18 +196,23 @@ namespace TMPLab2
 
             if (_currentArray is IntVirtualArray)
             {
-                var iva = (IntVirtualArray)_currentArray;
-                int iv;
-                if (!int.TryParse(value, out iv))
-                    throw new Exception(string.Format("Не удаётся преобразовать '{0}' в int", value));
-                iva[index] = iv;
+                var intVitrtualArray = (IntVirtualArray)_currentArray;
+                int indexValue;
+                if (!int.TryParse(value, out indexValue))
+                { 
+                    throw new Exception(string.Format($"Не удаётся преобразовать {value} в int"));
+                }
+                intVitrtualArray[index] = indexValue;
             }
             else if (_currentArray is CharVirtualArray)
             {
                 var cva = (CharVirtualArray)_currentArray;
-                if (value.Length != 1)
-                    throw new Exception("Для char-массива значение должно быть ровно одним символом");
-                cva.WriteChar(index, value[0]);
+                if (value.Length != cva.StringLen)
+                { 
+                    throw new Exception($"Для char-массива значение должно быть ровно {cva.StringLen} символов");
+                }
+                    
+                cva.WriteString(index, value);
             }
             else if (_currentArray is VarcharVirtualArray)
             {
@@ -186,7 +242,7 @@ namespace TMPLab2
             }
             else if (_currentArray is CharVirtualArray)
             {
-                result = ((CharVirtualArray)_currentArray).ReadChar(index).ToString();
+                result = ((CharVirtualArray)_currentArray).ReadString(index).ToString();
             }
             else if (_currentArray is VarcharVirtualArray)
             {
@@ -218,15 +274,14 @@ namespace TMPLab2
                 "      Создать виртуальный массив.\r\n" +
                 "      Примеры:\r\n" +
                 "        Create myarray.vm int 50000\r\n" +
-                "        Create myarray.vm char 50000\r\n" +
-                "        Create myarray.vm varchar 50000\r\n\r\n" +
+                "        Create myarray.vm char 50000 20\r\n" +
+                "        Create myarray.vm varchar 50000 20\r\n\r\n" +
                 "  Open <файл>\r\n" +
                 "      Открыть существующий файл виртуального массива.\r\n\r\n" +
                 "  Input (<индекс>, <значение>)\r\n" +
                 "      Записать значение в элемент массива.\r\n" +
                 "      Примеры:\r\n" +
                 "        Input (5, 42)\r\n" +
-                "        Input (3, А)\r\n" +
                 "        Input (5, hello world)\r\n\r\n" +
                 "  Print (<индекс>)\r\n" +
                 "      Вывести значение элемента массива.\r\n\r\n" +
@@ -250,12 +305,13 @@ namespace TMPLab2
             }
         }
 
-        // ───────────────────────── UTILS ─────────────────────────
-
+        // Проверка на то что, открыт ли массив
         private void Ensure()
         {
             if (_currentArray == null)
+            { 
                 throw new Exception("Нет открытого массива. Используйте Create или Open.");
+            }
         }
 
         // Парсит:  (index, value)  или  (index, "value with spaces")
@@ -265,8 +321,10 @@ namespace TMPLab2
 
             int comma = s.IndexOf(',');
             if (comma < 0)
+            { 
                 throw new Exception("Ожидается формат: Input (<индекс>, <значение>)");
-
+            }
+                
             index = int.Parse(s.Substring(0, comma).Trim());
             value = s.Substring(comma + 1).Trim().Trim('"');
         }
@@ -275,8 +333,12 @@ namespace TMPLab2
         {
             s = s.Trim().Trim('(', ')').Trim();
             int idx;
+
             if (!int.TryParse(s, out idx))
+            { 
                 throw new Exception(string.Format("Неверный индекс: '{0}'", s));
+            }
+                
             return idx;
         }
     }

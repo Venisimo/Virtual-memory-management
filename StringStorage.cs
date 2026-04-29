@@ -8,14 +8,18 @@ namespace TMPLab2
     {
         private FileStream _fs;
         private long _writeOffset;
+        private int _maxStringLen;
+        private int P_SIZE = 4;
 
-        public StringStorage(string fileName)
+        public StringStorage(string fileName, int maxStringLen)
         {
             bool exists = File.Exists(fileName);
 
             _fs = new FileStream(fileName, FileMode.OpenOrCreate, FileAccess.ReadWrite);
 
             _writeOffset = exists ? _fs.Length : 0;
+
+            _maxStringLen = maxStringLen;
         }
 
         public int Write(string s)
@@ -23,15 +27,19 @@ namespace TMPLab2
             byte[] data = Encoding.Unicode.GetBytes(s);
             int len = s.Length;
 
+            if (len > _maxStringLen)
+            {
+                throw new ArgumentException("Превышено максимальное кол-во символов");
+            }
+
             long address = _writeOffset;
 
             _fs.Seek(_writeOffset, SeekOrigin.Begin);
 
-            // [length][data]
-            _fs.Write(BitConverter.GetBytes(len), 0, 4);
+            _fs.Write(BitConverter.GetBytes(len), 0, P_SIZE);
             _fs.Write(data, 0, data.Length);
 
-            _writeOffset += 4 + data.Length;
+            _writeOffset += P_SIZE + data.Length;
 
             return (int)address;
         }
@@ -41,7 +49,7 @@ namespace TMPLab2
             _fs.Seek(address, SeekOrigin.Begin);
 
             byte[] lenBytes = new byte[4];
-            _fs.Read(lenBytes, 0, 4);
+            _fs.Read(lenBytes, 0, P_SIZE);
 
             int len = BitConverter.ToInt32(lenBytes, 0);
 

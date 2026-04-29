@@ -1,27 +1,58 @@
 ﻿using System;
 using System.IO;
+using System.Text;
 using TMPLab2;
 
 namespace Laba2TMP
 {
     public class CharVirtualArray : IVirtualArray
     {
-        private const int PAGE_SIZE_BYTES = 512;
         private const int CHAR_SIZE = 2;
-        private const int ELEMENTS_PER_PAGE = PAGE_SIZE_BYTES / CHAR_SIZE; // 256
-        private const int BITMAP_SIZE_BYTES = 32; // 256 бит
-        private const int DATA_SIZE_BYTES = 512;
+        private const int ELEMENTS_PER_PAGE = 128;
+        private const int BITMAP_SIZE_BYTES = 16;
+        private const int HEADER_OFFSET = 15;
 
         private string _fileName;
         private long _arraySize;
         private int _pagesCount;
         private Page[] _buffer;
         private FileStream _fileStream;
+        private int _stringLen;
+        private int _pageSize;
 
-        public CharVirtualArray(string fileName, long arraySize)
+        public int StringLen
+        {
+            get => _stringLen;
+            set
+            {
+                if (value <= 0)
+                {
+                    throw new ArgumentOutOfRangeException("Значение длины строки не может быть меньше или равным 0!");
+                }
+
+                _stringLen = value;
+            }
+        }
+
+        public int PageSize
+        {
+            get => _pageSize;
+            set
+            {
+                if (value <= 0)
+                {
+                    throw new ArgumentOutOfRangeException("Значение длины строки не может быть меньше или равным 0!");
+                }
+
+                _pageSize = value;
+            }
+        }
+
+
+        public CharVirtualArray(string fileName, long arraySize, int StringLen)
         {
             _fileName = fileName;
-            _arraySize = arraySize * CHAR_SIZE;
+            _arraySize = arraySize;
 
             _pagesCount = (int)((arraySize + ELEMENTS_PER_PAGE - 1) / ELEMENTS_PER_PAGE);
 
@@ -31,6 +62,10 @@ namespace Laba2TMP
                 _buffer[i] = new Page("C");
                 _buffer[i].AbsoluteNumber = -1;
             }
+
+            this.StringLen = StringLen;
+
+            PageSize = ELEMENTS_PER_PAGE * CHAR_SIZE * this.StringLen;
 
             bool fileExists = File.Exists(fileName);
             _fileStream = new FileStream(fileName, FileMode.OpenOrCreate, FileAccess.ReadWrite);
@@ -46,13 +81,14 @@ namespace Laba2TMP
 
             _fileStream.Write(BitConverter.GetBytes(_arraySize), 0, 8);
             _fileStream.WriteByte((byte)'C');
-            _fileStream.Write(BitConverter.GetBytes((long)_pagesCount), 0, 8);
+
+            _fileStream.Write(BitConverter.GetBytes(StringLen), 0, 4);
 
             for (int i = 0; i < _pagesCount; i++)
             { 
                 WritePageToFile(i, null);
             }
-                
+
             _fileStream.Flush();
         }
 
@@ -61,7 +97,9 @@ namespace Laba2TMP
             _fileStream.Seek(0, SeekOrigin.Begin);
 
             if (_fileStream.ReadByte() != 'V' || _fileStream.ReadByte() != 'M')
+            { 
                 throw new Exception("Неверный формат");
+            }
 
             byte[] buf = new byte[8];
 
@@ -73,49 +111,52 @@ namespace Laba2TMP
                 throw new Exception("Неверный тип");
             }
 
-            _fileStream.Read(buf, 0, 8);
-            _pagesCount = (int)BitConverter.ToInt64(buf, 0);
+            byte[] lenBuf = new byte[4];
+            _fileStream.Read(lenBuf, 0, 4);
+            StringLen = BitConverter.ToInt32(lenBuf, 0);
+
+            PageSize = ELEMENTS_PER_PAGE * CHAR_SIZE * StringLen;
         }
 
         private void WritePageToFile(int pageNumber, Page page)
         {
-            long offset = 19 + pageNumber * PAGE_SIZE_BYTES;
+            long offset = HEADER_OFFSET + (pageNumber * PageSize) + (BITMAP_SIZE_BYTES * pageNumber);
             _fileStream.Seek(offset, SeekOrigin.Begin);
 
             if (page == null)
             {
-                _fileStream.Write(new byte[PAGE_SIZE_BYTES], 0, PAGE_SIZE_BYTES);
+                _fileStream.Write(new byte[PageSize], 0, PageSize);
             }
             else
             {
                 _fileStream.Write(page.Bitmap, 0, BITMAP_SIZE_BYTES);
-                _fileStream.Write(page.Data, 0, DATA_SIZE_BYTES);
+                _fileStream.Write(page.Data, 0, PageSize);
             }
         }
 
         private Page ReadPageFromFile(int pageNumber)
         {
-            long offset = 19 + pageNumber * PAGE_SIZE_BYTES;
+            long offset = HEADER_OFFSET + (pageNumber * PageSize) + (BITMAP_SIZE_BYTES * pageNumber);
             _fileStream.Seek(offset, SeekOrigin.Begin);
 
-            Page page = new Page("C");
+            Page page = new Page("C", PageSize);
             page.AbsoluteNumber = pageNumber;
 
             _fileStream.Read(page.Bitmap, 0, BITMAP_SIZE_BYTES);
-            _fileStream.Read(page.Data, 0, DATA_SIZE_BYTES);
+            _fileStream.Read(page.Data, 0, PageSize);
 
             return page;
         }
 
         private Page GetPage(long index, out int offset)
         {
-            if (index < 0 || index >= _arraySize * CHAR_SIZE)
+            if (index < 0 || index >= _arraySize * StringLen * CHAR_SIZE)
             {
                 throw new IndexOutOfRangeException();
             }
-                
-            int pageNumber = (int)(index / ELEMENTS_PER_PAGE);
-            offset = (int)(index % ELEMENTS_PER_PAGE);
+
+            int pageNumber = (int)(index / PageSize);
+            offset = (int)(index % PageSize);
 
             return LoadPage(pageNumber);
         }
@@ -167,8 +208,11 @@ namespace Laba2TMP
             page.Data[offset] = value;
             page.Modified = true;
 
-            int byteIndex = offset / 8;
-            int bitIndex = offset % 8;
+            int stringSize = StringLen * CHAR_SIZE;
+            int stringIndex = offset / stringSize;
+
+            int byteIndex = stringIndex / 8;
+            int bitIndex = stringIndex % 8;
             page.Bitmap[byteIndex] |= (byte)(1 << bitIndex);
         }
 
@@ -178,24 +222,40 @@ namespace Laba2TMP
             set => Write(index, value);
         }
 
-        public void WriteChar(long index, char value)
+        public void WriteString(long index, string value)
         {
-            long byteIndex = index * CHAR_SIZE;
 
-            byte[] bytes = BitConverter.GetBytes(value);
+            if (value.Length > StringLen)
+            {
+                value = value.Substring(0, StringLen);
+            }
+            else
+            {
+                value = value.PadRight(StringLen);
+            }
 
-            Write(byteIndex, bytes[0]);
-            Write(byteIndex + 1, bytes[1]);
+            byte[] bytes = Encoding.Unicode.GetBytes(value);
+
+            long byteOffset = index * StringLen * CHAR_SIZE;
+
+            for (int i = 0; i < bytes.Length; i++)
+            { 
+                Write(byteOffset + i, bytes[i]);
+            }
+                
         }
 
-        public char ReadChar(long index)
+        public string ReadString(long index)
         {
-            long byteIndex = index * CHAR_SIZE;
+            long byteOffset = index * StringLen * CHAR_SIZE;
+            byte[] bytes = new byte[StringLen * CHAR_SIZE];
 
-            byte b1 = Read(byteIndex);
-            byte b2 = Read(byteIndex + 1);
+            for (int i = 0; i < bytes.Length; i++)
+            { 
+                bytes[i] = Read(byteOffset + i);
+            }
 
-            return BitConverter.ToChar(new byte[] { b1, b2 }, 0);
+            return Encoding.Unicode.GetString(bytes).TrimEnd();
         }
 
         public long CharSize => _arraySize / CHAR_SIZE;

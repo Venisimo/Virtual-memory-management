@@ -10,6 +10,7 @@ public class IntVirtualArray : IVirtualArray
     private const int ELEMENTS_PER_PAGE = PAGE_SIZE_BYTES / INT_SIZE; // 128
     private const int BITMAP_SIZE_BYTES = 16;
     private const int DATA_SIZE_BYTES = 512;
+    private const int HEADER_OFFSET = 11;
 
     private string _fileName;
     private long _arraySize;
@@ -45,10 +46,8 @@ public class IntVirtualArray : IVirtualArray
 
         _fileStream.Write(BitConverter.GetBytes(_arraySize), 0, 8);
         _fileStream.WriteByte((byte)'I');
-        _fileStream.Write(BitConverter.GetBytes((long)_pagesCount), 0, 8);
 
-        for (int i = 0; i < _pagesCount; i++)
-            WritePageToFile(i, null);
+        for (int i = 0; i < _pagesCount; i++) WritePageToFile(i, null);
 
         _fileStream.Flush();
     }
@@ -57,8 +56,10 @@ public class IntVirtualArray : IVirtualArray
     {
         _fileStream.Seek(0, SeekOrigin.Begin);
 
-        if (_fileStream.ReadByte() != 'V' || _fileStream.ReadByte() != 'M')
+        if ((_fileStream.ReadByte() != 'V') || (_fileStream.ReadByte() != 'M'))
+        { 
             throw new Exception("Неверный формат");
+        }
 
         byte[] buf = new byte[8];
 
@@ -66,15 +67,15 @@ public class IntVirtualArray : IVirtualArray
         _arraySize = BitConverter.ToInt64(buf, 0);
 
         if (_fileStream.ReadByte() != 'I')
+        { 
             throw new Exception("Неверный тип");
-
-        _fileStream.Read(buf, 0, 8);
-        _pagesCount = (int)BitConverter.ToInt64(buf, 0);
+        }
+            
     }
 
     private void WritePageToFile(int pageNumber, Page page)
     {
-        long offset = 19 + pageNumber * PAGE_SIZE_BYTES;
+        long offset = HEADER_OFFSET + (pageNumber * PAGE_SIZE_BYTES) + (BITMAP_SIZE_BYTES * pageNumber);
         _fileStream.Seek(offset, SeekOrigin.Begin);
 
         if (page == null)
@@ -90,7 +91,7 @@ public class IntVirtualArray : IVirtualArray
 
     private Page ReadPageFromFile(int pageNumber)
     {
-        long offset = 19 + pageNumber * PAGE_SIZE_BYTES;
+        long offset = HEADER_OFFSET + (pageNumber * PAGE_SIZE_BYTES) + (BITMAP_SIZE_BYTES * pageNumber);
         _fileStream.Seek(offset, SeekOrigin.Begin);
 
         Page page = new Page("I");
@@ -105,8 +106,12 @@ public class IntVirtualArray : IVirtualArray
     private int FindPage(int pageNumber)
     {
         for (int i = 0; i < _buffer.Length; i++)
+        {
             if (_buffer[i].AbsoluteNumber == pageNumber)
+            { 
                 return i;
+            } 
+        }
         return -1;
     }
 
@@ -138,9 +143,11 @@ public class IntVirtualArray : IVirtualArray
         int evict = SelectEvict();
         var old = _buffer[evict];
 
-        if (old.Modified && old.AbsoluteNumber != -1)
+        if (old.Modified && (old.AbsoluteNumber != -1))
+        { 
             WritePageToFile(old.AbsoluteNumber, old);
-
+        }
+            
         var page = ReadPageFromFile(pageNumber);
         page.LoadTime = DateTime.Now;
 
@@ -151,7 +158,9 @@ public class IntVirtualArray : IVirtualArray
     private Page GetPage(long index, out int offset)
     {
         if (index < 0 || index >= _arraySize)
+        { 
             throw new IndexOutOfRangeException();
+        }
 
         int pageNumber = (int)(index / ELEMENTS_PER_PAGE);
         offset = (int)(index % ELEMENTS_PER_PAGE);
@@ -159,7 +168,6 @@ public class IntVirtualArray : IVirtualArray
         return LoadPage(pageNumber);
     }
 
-    // 🔥 ЧТЕНИЕ int
     public int Read(long index)
     {
         Page page = GetPage(index, out int offset);
@@ -168,7 +176,6 @@ public class IntVirtualArray : IVirtualArray
         return BitConverter.ToInt32(page.Data, byteOffset);
     }
 
-    // 🔥 ЗАПИСЬ int
     public void Write(long index, int value)
     {
         Page page = GetPage(index, out int offset);
@@ -194,9 +201,12 @@ public class IntVirtualArray : IVirtualArray
     public void Close()
     {
         foreach (var p in _buffer)
-            if (p.Modified && p.AbsoluteNumber != -1)
+        {
+            if (p.Modified && (p.AbsoluteNumber != -1))
+            { 
                 WritePageToFile(p.AbsoluteNumber, p);
-
+            }
+        }
         _fileStream?.Close();
     }
 
